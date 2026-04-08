@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>学习-兼职权衡任务（本地离线）</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+         margin:0; background:#f6f7fb; color:#111;}
+    .wrap{max-width:900px; margin:0 auto; padding:24px;}
+    .card{background:#fff; border-radius:16px; box-shadow:0 6px 18px rgba(0,0,0,.08); padding:22px; margin:14px 0;}
+    h1{font-size:22px; margin:0 0 8px;}
+    h2{font-size:18px; margin:14px 0 10px;}
+    p{line-height:1.6; margin:10px 0;}
+    .muted{color:#555; font-size:14px;}
+    .row{display:flex; gap:12px; flex-wrap:wrap; margin-top:14px;}
+    button{border:0; border-radius:12px; padding:12px 14px; font-size:16px; cursor:pointer;}
+    .btnA{background:#111; color:#fff;}
+    .btnB{background:#fff; color:#111; border:1px solid #ddd;}
+    .btnSmall{font-size:14px; padding:10px 12px;}
+    .pill{display:inline-block; padding:4px 10px; border-radius:999px; background:#eef1ff; color:#2a3cff; font-size:13px;}
+    table{width:100%; border-collapse:collapse; margin-top:10px;}
+    th,td{border-bottom:1px solid #eee; padding:10px; text-align:left; font-size:14px;}
+    th{background:#fafafa;}
+    .warn{background:#fff6e6; border:1px solid #ffe0a6; padding:12px; border-radius:12px;}
+    .ok{background:#eaffef; border:1px solid #b9f2c7; padding:12px; border-radius:12px;}
+    code{background:#f1f3f6; padding:2px 6px; border-radius:6px;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>学习-兼职权衡任务</h1>
+      <p class="muted">本次实验中的选项无好坏之分，请根据自己想法做最符合自己内心需要的选择。</p>
+      <div id="app"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ======== 参数（可按需要调整）========
+  const delays = [0, 1, 3, 7, 14, 30]; // 天
+  const maxMoney = 240;               // 金额上限（元）
+  const minMoney = 0;                 // 金额下限（元）
+  const workHours = 4;                // 兼职时长（小时）
+  const stepsPerDelay = 5;            // 每个延迟滴定题数
+  const startMoney = 120;             // 起始金额
+  // ====================================
+
+  const app = document.getElementById('app');
+
+  // 数据结构：每个延迟 {delay, steps:[{money, choice}], ip, low, high}
+  const dataset = [];
+  let delayIndex = -1;
+  let stepIndex = 0;
+  let low = minMoney;
+  let high = maxMoney;
+  let money = startMoney;
+
+  function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+  function delayLabel(d){ return d === 0 ? "今晚（0天）" : `${d} 天后`; }
+
+  function renderIntro(){
+    app.innerHTML = `
+      <div class="warn">
+        <p><span class="pill">任务说明</span></p>
+        <p>请想象你是高职学生。现在是周一晚上 8 点，你今晚只有一段完整时间，只能做一件事。</p>
+        <p><b>A. 做训练/准备任务</b>：如果你今晚投入时间进行训练与准备，会<b>显著提高你在全国职业院校技能大赛中获奖的可能性</b>（或获得参赛/晋级优势）。</p>
+        <p><b>B. 去兼职</b>：做一份临时兼职（约 ${workHours} 小时），<b>今晚结束立刻结算</b>，获得当题显示的金额。</p>
+        <p class="muted">每题只能二选一，无对错，请按真实想法选择。</p>
+      </div>
+      <div class="row">
+        <button class="btnA" id="startBtn">开始任务</button>
+      </div>
+    `;
+    document.getElementById('startBtn').onclick = () => { delayIndex = 0; startDelayBlock(); };
+  }
+
+  function startDelayBlock(){
+    stepIndex = 0;
+    low = minMoney;
+    high = maxMoney;
+    money = clamp(startMoney, low, high);
+    dataset[delayIndex] = { delay: delays[delayIndex], steps: [], ip: null, low, high };
+    renderTrial();
+  }
+
+  function renderTrial(){
+    const d = delays[delayIndex];
+    const trialNo = stepIndex + 1;
+
+    app.innerHTML = `
+      <div class="card">
+        <div class="muted"><span class="pill">延迟条件</span> 距离大赛关键节点：<b>${delayLabel(d)}</b></div>
+        <div class="muted" style="margin-top:6px;"><span class="pill">进度</span> 延迟 ${delayIndex+1}/${delays.length}；本延迟第 <b>${trialNo}</b>/${stepsPerDelay} 题</div>
+        <h2>你会怎么选？</h2>
+        <p><b>选项 A</b>：今晚做训练/准备任务，显著提高你在 <b>${delayLabel(d)}</b> 的全国职业技能大赛中获奖的可能性。</p>
+        <p><b>选项 B</b>：今晚去兼职（约 ${workHours} 小时），今晚结束立刻结算，拿到 <b>${money}</b> 元。</p>
+        <div class="row">
+          <button class="btnA" id="chooseA">A 做训练任务</button>
+          <button class="btnB" id="chooseB">B 去兼职（${money}元）</button>
+        </div>
+        <p class="muted">滴定规则：选 A → 下一题金额上调；选 B → 下一题金额下调。</p>
+      </div>
+    `;
+    document.getElementById('chooseA').onclick = () => onChoice('A');
+    document.getElementById('chooseB').onclick = () => onChoice('B');
+  }
+
+  function onChoice(choice){
+    dataset[delayIndex].steps.push({money, choice});
+    if(choice === 'A'){ low = money; } else { high = money; }
+    stepIndex++;
+
+    if(stepIndex >= stepsPerDelay){
+      const ip = Math.round((low + high) / 2);
+      dataset[delayIndex].ip = ip;
+      dataset[delayIndex].low = low;
+      dataset[delayIndex].high = high;
+
+      delayIndex++;
+      if(delayIndex < delays.length){ renderBetweenDelay(ip); }
+      else { renderEnd(); }
+      return;
+    }
+    money = Math.round((low + high) / 2);
+    renderTrial();
+  }
+
+  function renderBetweenDelay(ip){
+    app.innerHTML = `
+      <div class="ok">
+        <p><span class="pill">本延迟完成</span></p>
+        <p>该延迟条件的无差异点（IP）为：<b>${ip}</b> 元。</p>
+        <p class="muted">点击继续进入下一个延迟条件。</p>
+      </div>
+      <div class="row">
+        <button class="btnA" id="nextDelay">继续</button>
+      </div>
+    `;
+    document.getElementById('nextDelay').onclick = () => startDelayBlock();
+  }
+
+  function computeK_pointwise(){
+    const points = dataset.map(r => ({delay:r.delay, ip:r.ip})).sort((a,b)=>a.delay-b.delay);
+    const V0 = points.find(p=>p.delay===0)?.ip;
+
+    const k_list = [];
+    for(const p of points){
+      if(p.delay === 0) continue;
+      const D = p.delay;
+      const V = p.ip;
+      if(!V0 || V0 <= 0) continue;
+      if(!V || V <= 0) continue;
+      const k = ((V0 / V) - 1) / D;
+      if(Number.isFinite(k) && k >= 0) k_list.push(k);
+    }
+
+    k_list.sort((a,b)=>a-b);
+    let k_med = null;
+    if(k_list.length > 0){
+      const mid = Math.floor(k_list.length/2);
+      k_med = (k_list.length % 2 === 1) ? k_list[mid] : (k_list[mid-1] + k_list[mid]) / 2;
+    }
+    return {V0, k_list, k_med, points};
+  }
+
+  function computeAUC(){
+    // 归一化AUC：x=delay/delay_max；y=ip/maxMoney；梯形法
+    const points = dataset.map(r => ({delay:r.delay, ip:r.ip}))
+                          .filter(p => p.ip !== null && p.ip !== undefined)
+                          .sort((a,b)=>a.delay-b.delay);
+    const maxD = Math.max(...points.map(p => p.delay));
+    const norm = points.map(p => ({
+      x: maxD === 0 ? 0 : p.delay / maxD,
+      y: maxMoney === 0 ? 0 : p.ip / maxMoney,
+    }));
+
+    let auc = 0;
+    for(let i=0;i<norm.length-1;i++){
+      const x1 = norm[i].x, y1 = norm[i].y;
+      const x2 = norm[i+1].x, y2 = norm[i+1].y;
+      auc += (x2 - x1) * (y1 + y2) / 2;
+    }
+    return auc;
+  }
+
+  function downloadCSV(){
+    const {V0, k_med, points} = computeK_pointwise();
+    const auc = computeAUC();
+
+    let csv = "delay,indifference_point,V0,k_pointwise\n";
+    for(const p of points){
+      if(p.delay === 0){
+        csv += `${p.delay},${p.ip},${V0},\n`;
+      } else {
+        const k = (p.ip>0 && V0>0) ? (((V0/p.ip)-1)/p.delay) : "";
+        csv += `${p.delay},${p.ip},${V0},${k}\n`;
+      }
+    }
+    csv += `\nsummary_auc,${auc}\n`;
+    csv += `summary_k_median,${k_med}\n`;
+
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ADT_AUC_K_data.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function renderEnd(){
+    const {V0, k_med, points} = computeK_pointwise();
+    const auc = computeAUC();
+
+    const rows = points.map(p => {
+      const k = (p.delay===0 || p.ip<=0 || V0<=0) ? "" : (((V0/p.ip)-1)/p.delay).toFixed(4);
+      return `<tr><td>${p.delay}</td><td>${p.ip}</td><td>${V0}</td><td>${k}</td></tr>`;
+    }).join("");
+
+    app.innerHTML = `
+      <div class="card">
+        <h2>任务完成 ✅</h2>
+        <p>下表展示用于折扣分析的主要数据（每个延迟的无差异点 IP），以及逐点计算得到的 k。</p>
+        <table>
+          <thead><tr><th>delay（天）</th><th>indifference_point（元）</th><th>V0=IP(0)</th><th>k_D</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+
+        <h2>结果汇总</h2>
+        <p><b>AUC（归一化）= ${Number.isFinite(auc) ? auc.toFixed(4) : "无法计算"}</b></p>
+        <p><b>折扣率 k（中位数）= ${k_med===null ? "无法计算（请检查IP(0)或是否存在0值）" : k_med.toFixed(6)}</b></p>
+
+        <div class="row">
+          <button class="btnA btnSmall" id="dlCsv">下载 AUC + k 数据（CSV）</button>
+          <button class="btnB btnSmall" id="restart">重新开始</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('dlCsv').onclick = downloadCSV;
+    document.getElementById('restart').onclick = () => location.reload();
+  }
+
+  renderIntro();
+})();
+</script>
+</body>
+</html>
